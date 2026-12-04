@@ -66,7 +66,7 @@ button:disabled{opacity:.4}
 <section class="card off" id="s4"><h2>4. Export inventury</h2>
 <button id="dl">Stáhnout hotovou inventuru</button>
 <div class="mu" style="margin-top:6px">Před zavřením programu stáhni hotovou inventuru.</div></section>
-<div class="mu" style="text-align:center;font-size:12px;margin:4px 0 16px">Verze 2026-12-04 / 22:30</div>
+<div class="mu" style="text-align:center;font-size:12px;margin:4px 0 16px">Verze 2026-12-04 / 22:45 (menší mezera dole)</div>
 
 <div id="modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;align-items:center;justify-content:center;padding:16px">
  <div class="card" style="width:100%;max-width:420px;margin:0">
@@ -336,7 +336,12 @@ $("mSave").onclick=()=>{
 $("manBtn").onclick=()=>{handle($("man").value);$("man").value=""};
 $("man").onkeydown=e=>{if(e.key==="Enter")$("manBtn").click()};
 
-function toScan(){document.body.style.paddingBottom="70vh";$("s3").scrollIntoView({block:"start"})}
+function toScan(){
+ document.body.style.paddingBottom="0px";
+ const h=document.documentElement.scrollHeight-($("s3").getBoundingClientRect().top+window.scrollY);
+ document.body.style.paddingBottom=Math.max(0,Math.ceil(window.innerHeight-h))+"px";
+ $("s3").scrollIntoView({block:"start"});
+}
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js?p="+encodeURIComponent(location.pathname.split("/").pop()||"./")).catch(()=>{}))}catch(e){}
 let torchOn=false;
 function vTrack(){try{const v=document.querySelector("#reader video");return v&&v.srcObject&&v.srcObject.getVideoTracks()[0]||null}catch(e){return null}}
