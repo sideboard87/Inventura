@@ -66,7 +66,7 @@ button:disabled{opacity:.4}
 <section class="card off" id="s4"><h2>4. Export inventury</h2>
 <button id="dl">Stáhnout hotovou inventuru</button>
 <div class="mu" style="margin-top:6px">Před zavřením programu stáhni hotovou inventuru.</div></section>
-<div class="mu" style="text-align:center;font-size:12px;margin:4px 0 16px">Verze 2026-12-04 / 22:10 (svítilna, offline)</div>
+<div class="mu" style="text-align:center;font-size:12px;margin:4px 0 16px">Verze 2026-12-04 / 22:30 (hledání kamery se svítilnou)</div>
 
 <div id="modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;align-items:center;justify-content:center;padding:16px">
  <div class="card" style="width:100%;max-width:420px;margin:0">
@@ -347,17 +347,47 @@ async function torchSet(on){
  await t.applyConstraints({advanced:[{torch:on}]});
  if(on){const st=t.getSettings&&t.getSettings();if(st&&st.torch===false)throw new Error("telefon svítilnu nezapnul")}
 }
+let camId=null,torchBusy=false;try{camId=localStorage.getItem("inv_cam")||null}catch(e){}
+const SCFG={fps:10,qrbox:{width:230,height:230}};
+async function runScanner(cfg){
+ try{if(scanner)scanner.clear()}catch(e){}
+ scanner=new Html5Qrcode("reader");
+ await scanner.start(cfg,SCFG,t=>handle(t),()=>{});
+}
+async function torchProbe(){
+ const cams=await Html5Qrcode.getCameras();const info=[];let found=null;
+ for(const c of cams){
+  if(/front|přední|user/i.test(c.label||""))continue;
+  let ok=false;
+  try{const st=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:c.id}}});
+   const t=st.getVideoTracks()[0];ok=!!(t.getCapabilities&&("torch" in t.getCapabilities()));st.getTracks().forEach(x=>x.stop())}catch(e){}
+  info.push((c.label||"kamera").slice(0,26)+": "+(ok?"ano":"ne"));
+  if(ok&&!found)found=c.id;
+ }
+ return{found,info};
+}
 $("torchBtn").onclick=async()=>{
- try{await torchSet(!torchOn);torchOn=!torchOn;$("torchBtn").textContent=torchOn?"Vypnout svítilnu":"Zapnout svítilnu"}
- catch(e){const t=vTrack();let cap="";try{cap=t&&t.getCapabilities?(("torch" in t.getCapabilities())?"podpora hlášena":"telefon podporu nehlásí"):""}catch(x){}
-  show("er","Svítilnu se nepodařilo zapnout ("+String(e&&e.message||e)+(cap?"; "+cap:"")+"). Tento prohlížeč ji pro webové stránky nejspíš nepovoluje.")}
+ if(torchBusy)return;
+ try{await torchSet(!torchOn);torchOn=!torchOn;$("torchBtn").textContent=torchOn?"Vypnout svítilnu":"Zapnout svítilnu";return}
+ catch(e){if(torchOn)return show("er","Svítilnu se nepodařilo vypnout.")}
+ // aktuální kamera svítilnu nemá: zkusíme najít jinou zadní kameru
+ torchBusy=true;show("wa","Hledám zadní kameru se svítilnou…");
+ let info=[];
+ try{
+  await scanner.stop();
+  const pr=await torchProbe();info=pr.info;
+  try{await runScanner(pr.found||camId||{facingMode:"environment"})}catch(e){await runScanner({facingMode:"environment"})}
+  if(pr.found){camId=pr.found;try{localStorage.setItem("inv_cam",camId)}catch(e){}
+   await torchSet(true);torchOn=true;$("torchBtn").textContent="Vypnout svítilnu";$("res").style.display="none"}
+  else show("er","Svítilnu telefon pro webové stránky nenabízí. Zkoušené kamery: "+(info.join("; ")||"žádné")+".");
+ }catch(e){show("er","Svítilnu se nepodařilo zapnout ("+String(e&&e.message||e)+"). Zkoušené kamery: "+(info.join("; ")||"žádné")+".")}
+ torchBusy=false;
 };
 $("startBtn").onclick=async()=>{
  try{
   if(scanner){if(torchOn){try{await torchSet(false)}catch(e){}}torchReset();await scanner.stop();scanner=null;document.body.style.paddingBottom="";$("startBtn").textContent="Spustit kameru";return}
   toScan();
-  scanner=new Html5Qrcode("reader");
-  await scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:230,height:230}},t=>handle(t),()=>{});
+  try{await runScanner(camId||{facingMode:"environment"})}catch(e){if(!camId)throw e;camId=null;await runScanner({facingMode:"environment"})}
   $("startBtn").textContent="Vypnout kameru";torchInit();
   setTimeout(toScan,350);setTimeout(toScan,900);
  }catch(err){scanner=null;torchReset();show("er","Kamera není dostupná ("+String(err&&err.name||err)+"). Použij ruční zadání.")}
