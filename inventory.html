@@ -54,6 +54,7 @@ button:disabled{opacity:.4}
 <select id="pos" hidden></select><button id="posBtn" type="button" class="posbtn"></button><div id="posList" class="poslist" hidden></div></section>
 
 <section class="card off" id="s3"><h2>3. Skenování</h2>
+<button id="torchBtn" class="sec" type="button" hidden>Zapnout svítilnu</button>
 <button id="startBtn">Spustit kameru</button>
 <div id="reader"></div>
 <label for="man">Ruční zadání inventárního čísla</label>
@@ -335,15 +336,27 @@ $("manBtn").onclick=()=>{handle($("man").value);$("man").value=""};
 $("man").onkeydown=e=>{if(e.key==="Enter")$("manBtn").click()};
 
 function toScan(){document.body.style.paddingBottom="70vh";$("s3").scrollIntoView({block:"start"})}
+let torch=null,torchOn=false;
+function torchReset(){torch=null;torchOn=false;const b=$("torchBtn");b.hidden=true;b.textContent="Zapnout svítilnu"}
+function torchInit(){
+ try{const f=scanner.getRunningTrackCameraCapabilities().torchFeature();
+  if(f&&f.isSupported()){torch=f;torchOn=false;$("torchBtn").textContent="Zapnout svítilnu";$("torchBtn").hidden=false}}catch(e){torchReset()}
+}
+try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js?p="+encodeURIComponent(location.pathname.split("/").pop()||"./")).catch(()=>{}))}catch(e){}
+$("torchBtn").onclick=async()=>{
+ if(!torch)return;
+ try{await torch.apply(!torchOn);torchOn=!torchOn;$("torchBtn").textContent=torchOn?"Vypnout svítilnu":"Zapnout svítilnu"}
+ catch(e){show("er","Svítilnu se nepodařilo přepnout.")}
+};
 $("startBtn").onclick=async()=>{
  try{
-  if(scanner){await scanner.stop();scanner=null;document.body.style.paddingBottom="";$("startBtn").textContent="Spustit kameru";return}
+  if(scanner){if(torchOn){try{await torch.apply(false)}catch(e){}}torchReset();await scanner.stop();scanner=null;document.body.style.paddingBottom="";$("startBtn").textContent="Spustit kameru";return}
   toScan();
   scanner=new Html5Qrcode("reader");
   await scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:230,height:230}},t=>handle(t),()=>{});
-  $("startBtn").textContent="Vypnout kameru";
+  $("startBtn").textContent="Vypnout kameru";torchInit();
   setTimeout(toScan,350);setTimeout(toScan,900);
- }catch(err){scanner=null;show("er","Kamera není dostupná ("+String(err&&err.name||err)+"). Použij ruční zadání.")}
+ }catch(err){scanner=null;torchReset();show("er","Kamera není dostupná ("+String(err&&err.name||err)+"). Použij ruční zadání.")}
 };
 
 async function saveFile(name,buf){
