@@ -1,7 +1,6 @@
 {
  "name": "Inventura hmotného majetku",
  "short_name": "Inventura",
- "start_url": "./",
  "scope": "./",
  "display": "standalone",
  "background_color": "#ffffff",
