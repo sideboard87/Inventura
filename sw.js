@@ -1,6 +1,6 @@
 // Služba pro práci bez signálu: program, ikony a mapa se uloží do telefonu.
 // Při dostupném připojení se vždy načte nejnovější verze, bez připojení se použije uložená.
-const CACHE = "inventura-v1";
+const CACHE = "inventura-v2";
 const PAGE = new URL(self.location).searchParams.get("p") || "./";
 const FILES = ["./", PAGE, "manifest.webmanifest", "icon-192.png", "icon-512.png", "lokace.png"];
 
@@ -27,7 +27,7 @@ self.addEventListener("fetch", e => {
     const fromCache = () => c.match(r, {ignoreSearch: true}).then(x => x || (r.mode === "navigate" ? c.match(PAGE) : undefined));
     try {
       const net = await Promise.race([
-        fetch(r),
+        fetch(r, {cache: "no-cache"}),
         new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 4000))
       ]);
       if (net && net.ok) c.put(r, net.clone());

@@ -66,6 +66,7 @@ button:disabled{opacity:.4}
 <section class="card off" id="s4"><h2>4. Export inventury</h2>
 <button id="dl">Stáhnout hotovou inventuru</button>
 <div class="mu" style="margin-top:6px">Před zavřením programu stáhni hotovou inventuru.</div></section>
+<div class="mu" style="text-align:center;font-size:12px;margin:4px 0 16px">Verze 2026-12-04 / 22:10 (svítilna, offline)</div>
 
 <div id="modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;align-items:center;justify-content:center;padding:16px">
  <div class="card" style="width:100%;max-width:420px;margin:0">
@@ -336,6 +337,7 @@ $("manBtn").onclick=()=>{handle($("man").value);$("man").value=""};
 $("man").onkeydown=e=>{if(e.key==="Enter")$("manBtn").click()};
 
 function toScan(){document.body.style.paddingBottom="70vh";$("s3").scrollIntoView({block:"start"})}
+try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js?p="+encodeURIComponent(location.pathname.split("/").pop()||"./")).catch(()=>{}))}catch(e){}
 let torchOn=false;
 function vTrack(){try{const v=document.querySelector("#reader video");return v&&v.srcObject&&v.srcObject.getVideoTracks()[0]||null}catch(e){return null}}
 function torchReset(){torchOn=false;const b=$("torchBtn");b.hidden=true;b.textContent="Zapnout svítilnu"}
