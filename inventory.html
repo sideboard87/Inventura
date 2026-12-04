@@ -336,21 +336,23 @@ $("manBtn").onclick=()=>{handle($("man").value);$("man").value=""};
 $("man").onkeydown=e=>{if(e.key==="Enter")$("manBtn").click()};
 
 function toScan(){document.body.style.paddingBottom="70vh";$("s3").scrollIntoView({block:"start"})}
-let torch=null,torchOn=false;
-function torchReset(){torch=null;torchOn=false;const b=$("torchBtn");b.hidden=true;b.textContent="Zapnout svítilnu"}
-function torchInit(){
- try{const f=scanner.getRunningTrackCameraCapabilities().torchFeature();
-  if(f&&f.isSupported()){torch=f;torchOn=false;$("torchBtn").textContent="Zapnout svítilnu";$("torchBtn").hidden=false}}catch(e){torchReset()}
+let torchOn=false;
+function vTrack(){try{const v=document.querySelector("#reader video");return v&&v.srcObject&&v.srcObject.getVideoTracks()[0]||null}catch(e){return null}}
+function torchReset(){torchOn=false;const b=$("torchBtn");b.hidden=true;b.textContent="Zapnout svítilnu"}
+function torchInit(){torchOn=false;$("torchBtn").textContent="Zapnout svítilnu";$("torchBtn").hidden=false}
+async function torchSet(on){
+ const t=vTrack();if(!t)throw new Error("kamera neběží");
+ await t.applyConstraints({advanced:[{torch:on}]});
+ if(on){const st=t.getSettings&&t.getSettings();if(st&&st.torch===false)throw new Error("telefon svítilnu nezapnul")}
 }
-try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js?p="+encodeURIComponent(location.pathname.split("/").pop()||"./")).catch(()=>{}))}catch(e){}
 $("torchBtn").onclick=async()=>{
- if(!torch)return;
- try{await torch.apply(!torchOn);torchOn=!torchOn;$("torchBtn").textContent=torchOn?"Vypnout svítilnu":"Zapnout svítilnu"}
- catch(e){show("er","Svítilnu se nepodařilo přepnout.")}
+ try{await torchSet(!torchOn);torchOn=!torchOn;$("torchBtn").textContent=torchOn?"Vypnout svítilnu":"Zapnout svítilnu"}
+ catch(e){const t=vTrack();let cap="";try{cap=t&&t.getCapabilities?(("torch" in t.getCapabilities())?"podpora hlášena":"telefon podporu nehlásí"):""}catch(x){}
+  show("er","Svítilnu se nepodařilo zapnout ("+String(e&&e.message||e)+(cap?"; "+cap:"")+"). Tento prohlížeč ji pro webové stránky nejspíš nepovoluje.")}
 };
 $("startBtn").onclick=async()=>{
  try{
-  if(scanner){if(torchOn){try{await torch.apply(false)}catch(e){}}torchReset();await scanner.stop();scanner=null;document.body.style.paddingBottom="";$("startBtn").textContent="Spustit kameru";return}
+  if(scanner){if(torchOn){try{await torchSet(false)}catch(e){}}torchReset();await scanner.stop();scanner=null;document.body.style.paddingBottom="";$("startBtn").textContent="Spustit kameru";return}
   toScan();
   scanner=new Html5Qrcode("reader");
   await scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:230,height:230}},t=>handle(t),()=>{});
