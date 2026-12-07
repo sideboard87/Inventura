@@ -51,7 +51,7 @@ button:disabled{opacity:.4}
 <div class="mu" id="info" style="margin-top:6px">Inventurní čísla se hledají ve sloupci B všech listů kromě listů „Lokace“ a „CZ seznam lokací“. Kontroluje se záhlaví: B „SAP code“, I „ANO“, M „Lokace“, O „Datum“.</div></section>
 
 <section class="card off" id="s2"><div class="hdr"><h2>2. Výběr lokace</h2><button id="mapBtn" class="mapbtn" type="button">Mapa</button></div>
-<select id="pos" hidden></select><button id="posBtn" type="button" class="posbtn"></button><div id="posList" class="poslist" hidden></div></section>
+<select id="pos" hidden></select><button id="posBtn" type="button" class="posbtn"></button><div id="posHint" class="mu" style="font-size:13px;margin-top:8px">Vyber lokaci, jinak se skenování neodemkne.</div><div id="posList" class="poslist" hidden></div></section>
 
 <section class="card off" id="s3"><h2>3. Skenování</h2>
 <button id="torchBtn" class="sec" type="button" hidden>Zapnout svítilnu</button>
@@ -66,7 +66,7 @@ button:disabled{opacity:.4}
 <section class="card off" id="s4"><h2>4. Export inventury</h2>
 <button id="dl">Stáhnout hotovou inventuru</button>
 <div class="mu" style="margin-top:6px">Před zavřením programu stáhni hotovou inventuru.</div></section>
-<div class="mu" style="text-align:center;font-size:12px;margin:4px 0 16px">Verze 2026-12-04 / 22:45 (menší mezera dole)</div>
+<div class="mu" style="text-align:center;font-size:12px;margin:4px 0 16px">Verze 2026-12-07 (lokace LG a IT, bez předvolené lokace)</div>
 
 <div id="modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;align-items:center;justify-content:center;padding:16px">
  <div class="card" style="width:100%;max-width:420px;margin:0">
@@ -207,12 +207,17 @@ function patchSheet(xml,edits,sm){ // edits: Map row -> {pos,ts}
 const $=id=>document.getElementById(id);
 let books=[],index=new Map(),scanner=null,last={code:"",t:0},scanned=0;
 // Pevně daný seznam lokací (v programu se nedá upravit)
-const POSITIONS=[["A", "INJ 1 TRANSFORMER STATION"], ["B", "INJ MAINTENANCE ROOM"], ["C", "INJ 1 COMPRESSOR ROOM"], ["D", "INJ 1 COOLING ROOM"], ["E", "MOLD MAINTENANCE AREA"], ["F", "INJ 1"], ["G", "INJ SAMPLE WAREHOUSE"], ["H", "INJ 2"], ["I", "BOILER ROOM"], ["J", "INJ 2 COMPRESSOR and COOLING ROOM"], ["K", "INJ 2 TRANSFORMER STATION"], ["L", "INJ 3"], ["M", "SPRAY LINE-D"], ["N", "PRODUCTION OFFICE"], ["O", "BMC 3x3 ASSEMBLY"], ["P", "SPRAY LINE-E and F"], ["Q", "ASSEMBLY AREA"], ["R", "SYSMEX"], ["S1", "RAW MATERIAL WAREHOUSE"], ["S2", "SKLAD S1"], ["S3", "BMC MEZZANINE"], ["S4", "INJ PARTS WAREHOUSE"], ["S5", "INJ PACKING MATERIAL WAREHOUSE"], ["S6", "NEW BUILDING MEZZANINE-1"], ["S7", "NEW BUILDING MEZZANINE-2"], ["S8", "MAIN WAREHOUSE"], ["S9", "SUB=MATERIAL WAREHOUSE"], ["T", "SPRAY JIG MAINTENANCE ROOM"], ["U", "HEAT EXCHANGER STATION"], ["V", "MAINE OFFICE and SHARED PLACE"], ["W", "LOG OFFICE"], ["X", "QA OFFICE"]];
-$("pos").innerHTML=POSITIONS.map(p=>`<option value="${esc(p[0])}">${esc(p[0])}</option>`).join("");
-function posShow(){const p=POSITIONS.find(x=>x[0]===$("pos").value)||POSITIONS[0];$("posBtn").innerHTML=`<b>${esc(p[0])}</b><span>${esc(p[1])}</span>`;[...$("posList").children].forEach(d=>d.classList.toggle("sel",d.dataset.v===p[0]))}
+const POSITIONS=[["A", "INJ 1 TRANSFORMER STATION"], ["B", "INJ MAINTENANCE ROOM"], ["C", "INJ 1 COMPRESSOR ROOM"], ["D", "INJ 1 COOLING ROOM"], ["E", "MOLD MAINTENANCE AREA"], ["F", "INJ 1"], ["G", "INJ SAMPLE WAREHOUSE"], ["H", "INJ 2"], ["I", "BOILER ROOM"], ["J", "INJ 2 COMPRESSOR and COOLING ROOM"], ["K", "INJ 2 TRANSFORMER STATION"], ["L", "INJ 3"], ["M", "SPRAY LINE-D"], ["N", "PRODUCTION OFFICE"], ["O", "BMC 3x3 ASSEMBLY"], ["P", "SPRAY LINE-E and F"], ["Q", "ASSEMBLY AREA"], ["R", "SYSMEX"], ["S1", "RAW MATERIAL WAREHOUSE"], ["S2", "SKLAD S1"], ["S3", "BMC MEZZANINE"], ["S4", "INJ PARTS WAREHOUSE"], ["S5", "INJ PACKING MATERIAL WAREHOUSE"], ["S6", "NEW BUILDING MEZZANINE-1"], ["S7", "NEW BUILDING MEZZANINE-2"], ["S8", "MAIN WAREHOUSE"], ["S9", "SUB=MATERIAL WAREHOUSE"], ["T", "SPRAY JIG MAINTENANCE ROOM"], ["U", "HEAT EXCHANGER STATION"], ["V", "MAINE OFFICE and SHARED PLACE"], ["W", "LOG OFFICE"], ["X", "QA OFFICE"], ["LG", "Logspeed area"], ["IT", "Kancelář IT"]];
+$("pos").innerHTML=`<option value="" selected>– vyberte lokaci –</option>`+POSITIONS.map(p=>`<option value="${esc(p[0])}">${esc(p[0])}</option>`).join("");
+function posShow(){const p=POSITIONS.find(x=>x[0]===$("pos").value);
+ if(p)$("posBtn").innerHTML=`<b>${esc(p[0])}</b><span>${esc(p[1])}</span>`;
+ else $("posBtn").innerHTML=`<span style="grid-column:1/3;color:var(--mu)">– vyberte lokaci –</span>`;
+ [...$("posList").children].forEach(d=>d.classList.toggle("sel",!!p&&d.dataset.v===p[0]));
+ $("posHint").hidden=!!p}
+function gate(){const ok=!$("s2").classList.contains("off");$("s3").classList.toggle("off",!ok||!$("pos").value)}
 $("posList").innerHTML=POSITIONS.map(p=>`<div data-v="${esc(p[0])}"><b>${esc(p[0])}</b><span>${esc(p[1])}</span></div>`).join("");
 $("posBtn").onclick=()=>{const l=$("posList");l.hidden=!l.hidden;if(!l.hidden){const d=l.querySelector(".sel");if(d)l.scrollTop=d.offsetTop-60}};
-$("posList").onclick=e=>{const d=e.target.closest("div[data-v]");if(!d)return;$("pos").value=d.dataset.v;$("pos").dispatchEvent(new Event("change"));posShow();$("posList").hidden=true};
+$("posList").onclick=e=>{const d=e.target.closest("div[data-v]");if(!d)return;$("pos").value=d.dataset.v;$("pos").dispatchEvent(new Event("change"));posShow();gate();$("posList").hidden=true};
 posShow();
 const p2=n=>String(n).padStart(2,"0");
 const fmt=d=>`${p2(d.getDate())}.${p2(d.getMonth()+1)}.${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
@@ -276,7 +281,7 @@ async function loadBooks(list,persistFiles){
  }catch(err){return blockLoad(["Soubor se nepodařilo načíst."])}
  if(problems.length)return blockLoad(["Excel nelze použít, zápis dat je zablokovaný. Nevyhovující listy:"].concat(problems));
  $("info").textContent=`Načteno souborů: ${books.length}, položek: ${total}`;
- ["s2","s3","s4"].forEach(i=>$(i).classList.remove("off"));count();
+ ["s2","s3","s4"].forEach(i=>$(i).classList.remove("off"));$("pos").value="";posShow();gate();count();
  if(persistFiles){try{await dbSet("files",list.map(f=>({name:f.name,buf:f.buf})));await dbSet("edits",[]);$("saved").textContent="Průběžné ukládání zapnuto"}catch(e){$("saved").textContent="Průběžné ukládání není dostupné – stahuj soubory ručně."}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  return true;
@@ -307,7 +312,7 @@ function show(cls,msg){const r=$("res");r.className=cls;r.textContent=msg;r.styl
 
 let pending=null,cool=0;
 function handle(raw){
- const code=norm(raw);if(!code||pending||mapOpen||Date.now()<cool)return;
+ const code=norm(raw);if(!code||!$("pos").value||pending||mapOpen||Date.now()<cool)return;
  const hit=index.get(code),pos=$("pos").value;
  if(scanner){try{scanner.pause(true)}catch(e){}}
  pending={code,hit,pos};
