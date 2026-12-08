@@ -1,8 +1,8 @@
 // Služba pro práci bez signálu: program, ikony a mapa se uloží do telefonu.
 // Při dostupném připojení se vždy načte nejnovější verze, bez připojení se použije uložená.
-const CACHE = "inventura-v2";
+const CACHE = "inventura-v3";
 const PAGE = new URL(self.location).searchParams.get("p") || "./";
-const FILES = ["./", PAGE, "manifest.webmanifest", "icon-192.png", "icon-512.png", "lokace.png"];
+const FILES = ["./", PAGE, "manifest.webmanifest", "icon-192.png", "icon-512.png", "lokace.png", "napoveda.html"];
 
 self.addEventListener("install", e => {
   e.waitUntil((async () => {
